@@ -1,0 +1,41 @@
+#! /bin/sh
+
+extra_configure_flags="--disable-dependency-tracking"
+
+cff_prefix=$(pwd)
+
+CFLAGS="$CFLAGS -I$cff_prefix/include"
+LDFLAGS="$LDFLAGS -L$cff_prefix/lib"
+
+export CFLAGS LDFLAGS
+
+rm -frv bin include lib share
+
+PATH="$cff_prefix/bin:$PATH"
+
+for tff in seek-h262-*.tar.gz aime-*.tar.gz libviolet-*.tar.gz \
+    Mylene0fa-*.tar.gz Mylene1f4-*.tar.gz Mylene3e8-*.tar.gz; do
+    bff=$(basename $tff .tar.gz)
+    rm -frv $bff
+    gunzip -c $tff | tar -xvf -
+    (cd $bff \
+     && ./configure --prefix=$cff_prefix $extra_configure_flags \
+     && make \
+     && make install)
+    if [ "x$?" != x0 ]; then
+	break
+    fi
+done
+
+if [ -x bin/Mylene0fa -a -x bin/Mylene1f4 -a -x bin/Mylene3e8 ]; then
+    for tff in Mylene0fa-*.tar.gz Mylene1f4-*.tar.gz Mylene3e8-*.tar.gz; do
+	bff=$(basename $tff .tar.gz)
+	(cd $bff \
+	 && ./configure \
+	 && echo installing $bff... \
+	 && sudo make install)
+	if [ "x$?" != x0 ]; then
+	    break
+	fi
+    done
+fi
