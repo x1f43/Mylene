@@ -1,0 +1,54 @@
+#!/bin/sh
+set -e
+
+STAGING="$(pwd)/staging"
+FINAL_PREFIX="${PREFIX:-/usr/local}"
+EXTRA_FLAGS="--disable-dependency-tracking"
+
+export CFLAGS="$CFLAGS -I$STAGING/include"
+export LDFLAGS="$LDFLAGS -L$STAGING/lib"
+export PATH="$STAGING/bin:$PATH"
+
+rm -rf "$STAGING"
+
+LIBS="seek-h262 aime libwillst"
+APPS="Mylene0fa Mylene1f4 Mylene3e8"
+
+# Stage 1: Build and install static libraries into local ./staging
+for pkg in $LIBS; do
+    tarball=$(ls "$pkg"-*.tar.gz 2>/dev/null | head -n 1)
+    [ -z "$tarball" ] && { echo "Missing tarball for $pkg" >&2; exit 1; }
+
+    dir=$(basename "$tarball" .tar.gz)
+    echo "=== Building library: $dir ==="
+
+    rm -rf "$dir"
+    tar -xzf "$tarball"
+
+    (
+        cd "$dir"
+        ./configure --prefix="$STAGING" $EXTRA_FLAGS
+        make
+        make install
+    )
+done
+
+# Stage 2: Build the applications against ./staging, targeting FINAL_PREFIX
+for pkg in $APPS; do
+    tarball=$(ls "$pkg"-*.tar.gz 2>/dev/null | head -n 1)
+    [ -z "$tarball" ] && { echo "Missing tarball for $pkg" >&2; exit 1; }
+
+    dir=$(basename "$tarball" .tar.gz)
+    echo "=== Building application: $dir ==="
+
+    rm -rf "$dir"
+    tar -xzf "$tarball"
+
+    (
+        cd "$dir"
+        ./configure --prefix="$FINAL_PREFIX" $EXTRA_FLAGS
+        make
+        echo "Installing $dir to $FINAL_PREFIX..."
+        sudo make install
+    )
+done
